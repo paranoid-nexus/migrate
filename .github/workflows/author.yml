@@ -12,7 +12,7 @@ on:
 env:
   ORG: paranoid-nexus
   GH_TOKEN: ${{ secrets.GH_PAT }}
-  OLD_EMAILS: "302163944+OctaviOS-OSS@users.noreply.github.com"
+  OLD_EMAILS: "OctaviOS-OSS@users.noreply.github.com 302163944+OctaviOS-OSS@users.noreply.github.com"
   NEW_NAME: "ParanoidNexusOSS"
   NEW_EMAIL: "367664458+ParanoidNexusOSS@users.noreply.github.com"
 jobs:
