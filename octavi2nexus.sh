@@ -14,6 +14,7 @@ cd "$OUT"
 # Case-preserving replace. Copyright and credit lines are left as they are.
 COMMON='
 def sub(data):
+    if not re.search(rb"(?i)octavi", data): return data
     def case(m):
         w = m.group(0)
         if w.isupper(): return b"NEXUS"

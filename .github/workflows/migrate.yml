@@ -2,21 +2,36 @@ name: migrate
 on:
   workflow_dispatch:
     inputs:
-      go:
-        description: Actually push (off = preview)
-        type: boolean
-        default: false
       only:
         description: One repo name (blank = all)
         required: false
 jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      repos: ${{ steps.l.outputs.repos }}
+    steps:
+      - id: l
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          repos=$(gh repo list OctaviOS-Plus --limit 1000 --json name \
+            --jq '[.[].name | select(env.ONLY == "" or . == env.ONLY)]')
+          echo "repos=$(echo "$repos" | jq -c .)" >> "$GITHUB_OUTPUT"
   migrate:
+    needs: list
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        repo: ${{ fromJSON(needs.list.outputs.repos) }}
     env:
       GH_TOKEN: ${{ secrets.GH_PAT }}
-      GO: ${{ inputs.go && '1' || '0' }}
-      ONLY: ${{ inputs.only }}
+      GO: "1"
+      ONLY: ${{ matrix.repo }}
       RENAME: "1"
       SKIP: android_manifest
     steps:
