@@ -1,0 +1,61 @@
+name: author
+on:
+  workflow_dispatch:
+    inputs:
+      go:
+        description: Push changes (off = only count)
+        type: boolean
+        default: false
+      only:
+        description: One repo name (blank = all)
+        required: false
+env:
+  ORG: paranoid-nexus
+  GH_TOKEN: ${{ secrets.GH_PAT }}
+  OLD_EMAILS: "302163944+OctaviOS-OSS@users.noreply.github.com"
+  NEW_NAME: "ParanoidNexusOSS"
+  NEW_EMAIL: "367664458+ParanoidNexusOSS@users.noreply.github.com"
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      repos: ${{ steps.l.outputs.repos }}
+    steps:
+      - id: l
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          repos=$(gh repo list "$ORG" --limit 1000 --json name \
+            --jq '[.[].name | select(. != "migrate") | select(env.ONLY == "" or . == env.ONLY)]')
+          echo "repos=$(echo "$repos" | jq -c .)" >> "$GITHUB_OUTPUT"
+  fix:
+    needs: list
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        repo: ${{ fromJSON(needs.list.outputs.repos) }}
+    steps:
+      - run: pipx install git-filter-repo
+      - run: gh auth setup-git
+      - env:
+          REPO: ${{ matrix.repo }}
+          GO: ${{ inputs.go }}
+        run: |
+          URL="https://github.com/$ORG/$REPO.git"
+          git clone --mirror "$URL" repo.git
+          cd repo.git
+          count=$(git log --branches --tags --format='%ae%n%ce' | tr A-Z a-z |
+            grep -cxF -f <(echo "$OLD_EMAILS" | tr A-Z a-z | tr ' ' '\n' | sed '/^$/d') || true)
+          echo "matching author/committer entries: $count"
+          if [ "$count" = 0 ] || [ "$GO" != true ]; then exit 0; fi
+          git filter-repo --force --commit-callback '
+          old = os.environ["OLD_EMAILS"].lower().encode().split()
+          new = (os.environ["NEW_NAME"].encode(), os.environ["NEW_EMAIL"].encode())
+          if commit.author_email.lower() in old:
+              commit.author_name, commit.author_email = new
+          if commit.committer_email.lower() in old:
+              commit.committer_name, commit.committer_email = new
+          '
+          git push "$URL" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
