@@ -1,0 +1,26 @@
+name: migrate
+on:
+  workflow_dispatch:
+    inputs:
+      go:
+        description: Actually push (off = preview)
+        type: boolean
+        default: false
+      only:
+        description: One repo name (blank = all)
+        required: false
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ secrets.GH_PAT }}
+      GO: ${{ inputs.go && '1' || '0' }}
+      ONLY: ${{ inputs.only }}
+      RENAME: "1"
+      SKIP: android_manifest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install git-filter-repo
+      - run: gh auth setup-git
+      - run: REWRITE_SCRIPT="$PWD/octavi2nexus.sh" bash org2nexus.sh OctaviOS-Plus paranoid-nexus
