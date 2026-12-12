@@ -1,0 +1,56 @@
+name: reconnect
+on:
+  workflow_dispatch:
+    inputs:
+      paths:
+        description: "Project paths, space separated (e.g. system/gsid frameworks/av)"
+        required: true
+      go:
+        description: Push (off = dry run)
+        type: boolean
+        default: false
+      base_tag:
+        default: LA.QSSI.17.0.r1-13000-qssi.0
+      new_tag:
+        default: LA.QSSI.17.0.r1-13400-qssi.0
+      branch:
+        default: "17"
+jobs:
+  reconnect:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GH_PAT }}
+      PATHS: ${{ inputs.paths }}
+      GO: ${{ inputs.go }}
+      BASE_TAG: ${{ inputs.base_tag }}
+      NEW_TAG: ${{ inputs.new_tag }}
+      BRANCH: ${{ inputs.branch }}
+    steps:
+      - run: gh auth setup-git
+      - run: |
+          B=https://git.codelinaro.org/clo/la/platform
+          for p in $PATHS; do
+            n=android_${p//\//_}
+            echo "=== $n"
+            rm -rf w
+            git clone -q -b "$BRANCH" "https://github.com/paranoid-nexus/$n.git" w || continue
+            cd w
+            git config user.email "367664458+ParanoidNexusOSS@users.noreply.github.com"
+            git config user.name "ParanoidNexusOSS"
+            git remote add caf "$B/$p.git"
+            git fetch -q caf "$BASE_TAG" || { echo "base tag not found"; cd ..; continue; }
+            base=$(git rev-parse "FETCH_HEAD^{commit}")
+            if git merge-base --is-ancestor "$base" HEAD; then
+              echo "already connected"; cd ..; continue
+            fi
+            git merge -s ours --no-ff -m "Reconnect upstream history at $BASE_TAG" "$base"
+            git fetch -q caf "$NEW_TAG"
+            if git merge --no-commit --no-ff FETCH_HEAD >/dev/null 2>&1; then
+              echo "trial merge of $NEW_TAG: clean"
+            else
+              echo "trial merge of $NEW_TAG: $(git diff --name-only --diff-filter=U | wc -l) conflicted files"
+            fi
+            git merge --abort 2>/dev/null || true
+            if [ "$GO" = true ]; then git push origin "HEAD:$BRANCH"; else echo "dry run, not pushed"; fi
+            cd ..
+          done
