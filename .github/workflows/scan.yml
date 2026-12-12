@@ -1,0 +1,16 @@
+name: scan
+on: workflow_dispatch
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GH_PAT }}
+    steps:
+      - run: |
+          gh auth setup-git
+          gh repo list OctaviOS-Plus --limit 1000 --json name --jq '.[].name' | while read -r r; do
+            rm -rf w
+            git clone -q --depth 1 "https://github.com/OctaviOS-Plus/$r.git" w </dev/null 2>/dev/null || { echo "SKIP $r"; continue; }
+            if grep -rIqi --exclude-dir=.git octavi w; then echo "HIT-CONTENT $r"; fi
+            if git -C w ls-files | grep -qi octavi; then echo "HIT-PATH $r"; fi
+          done
