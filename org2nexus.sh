@@ -35,7 +35,7 @@ move() {
   fi
   local url="https://github.com/$DST/$new.git"
   git -C "$dir" push "$url" '+refs/heads/*:refs/heads/*' || return 1
-  git -C "$dir" push "$url" 'refs/tags/*:refs/tags/*' || echo "WARNING: some tags not pushed"
+  git -C "$dir" push "$url" '+refs/tags/*:refs/tags/*' || echo "WARNING: some tags not pushed"
   if (( created )); then
     def=$(git -C "$dir" symbolic-ref --short HEAD)
     gh repo edit "$DST/$new" --default-branch "$def" </dev/null || echo "WARNING: set default branch by hand"
@@ -45,7 +45,7 @@ move() {
 while read -r name vis; do
   [[ -n $name ]] || continue
   [[ -z ${ONLY:-} || $name == "$ONLY" ]] || continue
-  new=$(ren "$name")
+  if [[ ${KEEPNAMES:-0} == 1 ]]; then new=$name; else new=$(ren "$name"); fi
   [[ " ${SKIP:-} " == *" $new "* ]] && { echo "skip $new"; continue; }
   echo "== $SRC/$name -> $DST/$new (${vis,,})"
   [[ ${GO:-0} == 1 ]] || continue
